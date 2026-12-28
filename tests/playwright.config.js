@@ -29,6 +29,8 @@ dotenv.config({
 export default defineConfig({
   /* ExploreChimp screen-state captures add a few seconds per markScreenState. */
   timeout: 60 * 1000,
+  /* Reads server-side code coverage before the run ends (only when TESTCHIMP_ENABLE_CODE_COVERAGE=1). */
+  globalTeardown: '@testchimp/playwright/coverage-teardown',
   /* Run tests in files in parallel */
   fullyParallel: true,
   /* Fail the build on CI if you accidentally left test.only in the source code. */

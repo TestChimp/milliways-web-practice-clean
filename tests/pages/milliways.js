@@ -21,6 +21,20 @@ export class Milliways {
     await this.page.getByRole('button', { name: 'Sign In' }).click();
   }
 
+  async openAccount() {
+    await this.page.getByRole('button', { name: 'Account' }).click();
+    await expect(this.page.getByRole('heading', { name: 'Address book' })).toBeVisible();
+  }
+
+  /** Saves an address from the account sheet's address book. */
+  async saveAddress({ label, line, planet = 'Earth' }) {
+    await this.page.getByLabel('Address label').fill(label);
+    await this.page.getByLabel('Street address').fill(line);
+    await this.page.getByLabel('Address planet').selectOption({ label: planet });
+    await this.page.getByRole('button', { name: 'Save address' }).click();
+    await expect(this.page.getByRole('button', { name: `Delete ${label}` })).toBeVisible();
+  }
+
   async openMenu() {
     await this.page.getByRole('button', { name: 'New Order' }).click();
     await expect(this.page.getByRole('heading', { name: 'Menu' })).toBeVisible();

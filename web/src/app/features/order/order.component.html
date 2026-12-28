@@ -54,7 +54,10 @@
 
       <label class="field">
         Planet
-        <select aria-label="Planet" (change)="update('planet', $any($event.target).value)">
+        <select
+          aria-label="Planet"
+          [disabled]="checkout().addressId !== null && checkout().deliveryMethod !== 'PICKUP'"
+          (change)="update('planet', $any($event.target).value)">
           @for (p of planets; track p.value) {
             <option [value]="p.value" [selected]="checkout().planet === p.value">{{ p.label }}</option>
           }
@@ -62,16 +65,29 @@
       </label>
 
       @if (checkout().deliveryMethod !== 'PICKUP') {
-        <label class="field">
-          Delivery address
-          <input
-            type="text"
-            aria-label="Delivery address"
-            placeholder="e.g. 42 Slartibartfast Way"
-            [value]="checkout().address"
-            (input)="update('address', $any($event.target).value)"
-          />
-        </label>
+        @if (addresses().length > 0) {
+          <label class="field">
+            Saved address
+            <select aria-label="Saved address" (change)="selectAddress($any($event.target).value)">
+              @for (a of addresses(); track a.id) {
+                <option [value]="a.id" [selected]="checkout().addressId === a.id">{{ a.label }}: {{ a.line }}</option>
+              }
+              <option value="" [selected]="checkout().addressId === null">Somewhere else</option>
+            </select>
+          </label>
+        }
+        @if (checkout().addressId === null) {
+          <label class="field">
+            Delivery address
+            <input
+              type="text"
+              aria-label="Delivery address"
+              placeholder="e.g. 42 Slartibartfast Way"
+              [value]="checkout().address"
+              (input)="update('address', $any($event.target).value)"
+            />
+          </label>
+        }
         <label class="field">
           Instructions for the courier
           <input
@@ -81,6 +97,27 @@
             (input)="update('instructions', $any($event.target).value)"
           />
         </label>
+      }
+
+      @if (checkout().deliveryMethod !== 'TELEPORT') {
+        <fieldset>
+          <legend>When</legend>
+          <label class="radio">
+            <input type="radio" name="timing" [checked]="!checkout().scheduledFor" (change)="scheduleForLater(false)" />
+            As soon as possible
+          </label>
+          <label class="radio">
+            <input type="radio" name="timing" [checked]="!!checkout().scheduledFor" (change)="scheduleForLater(true)" />
+            Schedule for later
+          </label>
+          @if (checkout().scheduledFor) {
+            <select aria-label="Delivery time" (change)="update('scheduledFor', $any($event.target).value)">
+              @for (s of slots(); track s.value) {
+                <option [value]="s.value" [selected]="checkout().scheduledFor === s.value">{{ s.label }}</option>
+              }
+            </select>
+          }
+        </fieldset>
       }
 
       <label class="field">

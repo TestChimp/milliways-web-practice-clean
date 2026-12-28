@@ -100,4 +100,48 @@ test.describe('Orders API', () => {
     expect(status.status()).toBe(200);
     expect((await status.json()).order).toMatchObject({ id: placed.id, status: 'received', deliveryMethod: 'STANDARD' });
   });
+
+  test('a new order can be cancelled and is marked cancelled in the history', {
+    tag: '@regression',
+    annotation: [{ type: 'scenario', description: '#TS-118' }],
+  }, async ({ request, authedApi }) => {
+    const created = await request.post(`${authedApi.base}/orders`, { headers: authedApi.headers, data: order() });
+    const { order: placed } = await created.json();
+
+    const res = await request.post(`${authedApi.base}/orders/${placed.id}/cancel`, {
+      headers: authedApi.headers,
+      data: { reason: 'Changed my mind' },
+    });
+
+    expect(res.status()).toBe(200);
+    expect((await res.json()).order).toMatchObject({ id: placed.id, status: 'cancelled', refundedCents: 0 });
+
+    const list = await request.get(`${authedApi.base}/orders`, { headers: authedApi.headers });
+    const [listed] = (await list.json()).orders;
+    expect(listed.cancelledAt).not.toBeNull();
+  });
+
+  test('a saved address decides where an order is delivered', {
+    tag: '@regression',
+    annotation: [{ type: 'scenario', description: '#TS-122' }],
+  }, async ({ request, authedApi }) => {
+    const saved = await request.post(`${authedApi.base}/addresses`, {
+      headers: authedApi.headers,
+      data: { label: 'Workshop', line: '7 Fjord Lane', planet: 'MAGRATHEA' },
+    });
+    expect(saved.status()).toBe(201);
+    const { address } = await saved.json();
+    expect(address).toMatchObject({ label: 'Workshop', planet: 'MAGRATHEA', isDefault: true });
+
+    const res = await request.post(`${authedApi.base}/orders`, {
+      headers: authedApi.headers,
+      data: order({ delivery: { method: 'STANDARD' }, addressId: address.id }),
+    });
+
+    expect(res.status()).toBe(201);
+    const { order: placed } = await res.json();
+    expect(placed.delivery).toMatchObject({ address: '7 Fjord Lane', planet: 'MAGRATHEA' });
+    expect(placed.breakdown.deliveryFeeCents).toBe(300);
+    expect(Date.parse(placed.refundableUntil)).toBeGreaterThan(Date.now());
+  });
 });

@@ -3,7 +3,15 @@ import { firstValueFrom } from 'rxjs';
 import { ApiService } from './api.service';
 import { AuthService } from './auth.service';
 import { countBucket, emitProductEvent } from './rum';
-import { BackendOrder, BackendOrderStatus, CartLine, CheckoutOptions, MenuItem, SpiceLevel } from './models';
+import {
+  BackendOrder,
+  BackendOrderStatus,
+  CartLine,
+  CheckoutOptions,
+  MenuItem,
+  SavedAddress,
+  SpiceLevel,
+} from './models';
 
 const DEFAULT_CHECKOUT: CheckoutOptions = {
   deliveryMethod: 'STANDARD',
@@ -13,6 +21,8 @@ const DEFAULT_CHECKOUT: CheckoutOptions = {
   paymentMethod: 'CARD',
   tipPercent: 0,
   couponCode: '',
+  addressId: null,
+  scheduledFor: '',
 };
 
 @Injectable({ providedIn: 'root' })
@@ -43,6 +53,11 @@ export class CartService {
     this.checkout.update((c) => ({ ...c, ...patch }));
   }
 
+  /** A saved address also decides the planet. */
+  selectAddress(address: SavedAddress | null): void {
+    this.updateCheckout(address ? { addressId: address.id, planet: address.planet } : { addressId: null });
+  }
+
   removeLine(lineId: string): void {
     this.lines.update((lines) => lines.filter((l) => l.id !== lineId));
   }
@@ -65,16 +80,20 @@ export class CartService {
       ...(l.spiceLevel ? { spiceLevel: l.spiceLevel } : {}),
     }));
     const c = this.checkout();
+    const addressId = c.deliveryMethod === 'PICKUP' ? null : c.addressId;
+    const scheduledFor = c.deliveryMethod === 'TELEPORT' ? '' : c.scheduledFor;
     const request = {
       items,
       delivery: {
         method: c.deliveryMethod,
         planet: c.planet,
-        ...(c.address.trim() ? { address: c.address.trim() } : {}),
+        ...(addressId === null && c.address.trim() ? { address: c.address.trim() } : {}),
         ...(c.instructions.trim() ? { instructions: c.instructions.trim() } : {}),
       },
       payment: { method: c.paymentMethod, tipPercent: c.tipPercent },
       ...(c.couponCode.trim() ? { couponCode: c.couponCode.trim() } : {}),
+      ...(addressId !== null ? { addressId } : {}),
+      ...(scheduledFor ? { scheduledFor } : {}),
     };
     try {
       const order = await firstValueFrom(this.api.createOrder(request, token));

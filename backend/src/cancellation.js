@@ -19,6 +19,9 @@ export function assertCancellable(order, now = new Date()) {
   if (order.status === 'cancelled') {
     throw new CheckoutError(409, 'Order is already cancelled');
   }
+  if (order.refunded_cents > 0) {
+    throw new CheckoutError(409, 'Refunded orders cannot be cancelled');
+  }
   if (!CANCELLABLE_STATUSES.includes(order.status)) {
     throw new CheckoutError(409, 'Order has already left the kitchen');
   }

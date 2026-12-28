@@ -182,7 +182,7 @@ paths:
       summary: Cancel an order
       description: |
         Allowed for 10 minutes after placing, or until 30 minutes before a scheduled delivery.
-        Teleported orders cannot be cancelled.
+        Teleported and refunded orders cannot be cancelled.
       security: [{ demoToken: [] }]
       parameters:
         - $ref: '#/components/parameters/Id'
