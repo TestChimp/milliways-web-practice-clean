@@ -69,7 +69,6 @@ export const PAYMENT_METHODS: { value: PaymentMethod; label: string }[] = [
   { value: 'GALACTIC_EXPRESS', label: 'Galactic Express' },
   { value: 'CASH_ON_DELIVERY', label: 'Cash on delivery' },
 ];
-export const TIP_PERCENTS = [0, 10, 15, 20];
 
 export interface CartLine {
   id: string;

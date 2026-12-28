@@ -3,13 +3,13 @@ import { Component, inject, OnInit, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { AddressService } from '../../core/address.service';
 import { CartService } from '../../core/cart.service';
+import { isCouponFieldEnabled, isTeleportEnabled, tipPercents } from '../../core/feature-flags';
 import {
   buildScheduleSlots,
   CheckoutOptions,
   DELIVERY_METHODS,
   PAYMENT_METHODS,
   PLANETS,
-  TIP_PERCENTS,
 } from '../../core/models';
 
 const COLOR_MAP: Record<string, string> = {
@@ -41,10 +41,13 @@ export class OrderComponent implements OnInit {
   readonly lines = this.cart.lines;
   readonly totalPrice = this.cart.totalPrice;
   readonly checkout = this.cart.checkout;
-  readonly deliveryMethods = DELIVERY_METHODS;
+  readonly deliveryMethods = isTeleportEnabled()
+    ? DELIVERY_METHODS
+    : DELIVERY_METHODS.filter((m) => m.value !== 'TELEPORT');
   readonly planets = PLANETS;
   readonly paymentMethods = PAYMENT_METHODS;
-  readonly tipPercents = TIP_PERCENTS;
+  readonly tipPercents = tipPercents();
+  readonly couponFieldEnabled = isCouponFieldEnabled();
 
   update<K extends keyof CheckoutOptions>(key: K, value: CheckoutOptions[K]): void {
     this.cart.updateCheckout({ [key]: value } as Partial<CheckoutOptions>);
