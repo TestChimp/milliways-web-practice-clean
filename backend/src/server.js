@@ -5,7 +5,7 @@ import { query, waitForDatabase, withTransaction } from './db.js';
 import { initializeDatabase } from './schema.js';
 import { CheckoutError, SPICE_LEVELS, normalizeCheckout, priceOrder, validateCheckout } from './checkout.js';
 import { assertCancellable, normalizeReason } from './cancellation.js';
-import { assertRefundable, parseRefundRequest, refundAmountCents, refundableUntil } from './refunds.js';
+import { REFUND_REASONS, assertRefundable, refundAmountCents, refundableUntil } from './refunds.js';
 import {
   addressDto,
   assertAddressLimit,
@@ -390,16 +390,22 @@ app.post('/orders/:id/refund', requireUser, async (req, res, next) => {
     if (!Number.isInteger(orderId)) {
       return res.status(400).json({ error: 'Invalid order id' });
     }
-    const request = parseRefundRequest(req.body ?? {});
+    const { reason, amountCents: requestedCents = null } = req.body ?? {};
+    if (!REFUND_REASONS.includes(reason)) {
+      return res.status(400).json({ error: 'A refund reason is required' });
+    }
+    if (requestedCents !== null && (!Number.isInteger(requestedCents) || requestedCents <= 0)) {
+      return res.status(400).json({ error: 'Refund amount must be a positive number of cents' });
+    }
 
     const { order, refund } = await withTransaction(async (client) => {
       const current = await findOwnOrder(client, orderId, req.user.id);
       assertRefundable(current);
-      const amountCents = refundAmountCents(current, request.reason, request.amountCents);
+      const amountCents = refundAmountCents(current, reason, requestedCents);
 
       const inserted = await client.query(
         'INSERT INTO refunds (order_id, amount_cents, reason) VALUES ($1, $2, $3) RETURNING *',
-        [orderId, amountCents, request.reason],
+        [orderId, amountCents, reason],
       );
       const updated = await client.query(
         'UPDATE orders SET refunded_cents = $2, updated_at = NOW() WHERE id = $1 RETURNING *',

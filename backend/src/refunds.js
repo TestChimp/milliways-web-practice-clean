@@ -45,14 +45,3 @@ export function refundAmountCents(order, reason, requestedCents = null) {
   }
   return requestedCents ?? maxCents;
 }
-
-export function parseRefundRequest(body) {
-  if (!REFUND_REASONS.includes(body.reason)) {
-    throw new CheckoutError(400, 'A refund reason is required');
-  }
-  const amountCents = body.amountCents ?? null;
-  if (amountCents !== null && (!Number.isInteger(amountCents) || amountCents <= 0)) {
-    throw new CheckoutError(400, 'Refund amount must be a positive number of cents');
-  }
-  return { reason: body.reason, amountCents };
-}
