@@ -1,0 +1,8 @@
+# Starts the API with the Node inspector so TestChimp can measure server-side code coverage.
+# Not used by default:  docker compose -f docker-compose.yml -f docker-compose.coverage.yml up --build -d
+services:
+  api:
+    command: ["node", "--inspect=0.0.0.0:9229", "src/server.js"]
+    ports:
+      # Loopback only: the inspector has no authentication.
+      - "127.0.0.1:9229:9229"

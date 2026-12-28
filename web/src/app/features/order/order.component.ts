@@ -1,8 +1,16 @@
 import { DecimalPipe } from '@angular/common';
-import { Component, inject, signal } from '@angular/core';
+import { Component, inject, OnInit, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
+import { AddressService } from '../../core/address.service';
 import { CartService } from '../../core/cart.service';
-import { CheckoutOptions, DELIVERY_METHODS, PAYMENT_METHODS, PLANETS, TIP_PERCENTS } from '../../core/models';
+import {
+  buildScheduleSlots,
+  CheckoutOptions,
+  DELIVERY_METHODS,
+  PAYMENT_METHODS,
+  PLANETS,
+  TIP_PERCENTS,
+} from '../../core/models';
 
 const COLOR_MAP: Record<string, string> = {
   brown: '#8B4513',
@@ -22,9 +30,13 @@ const COLOR_MAP: Record<string, string> = {
   templateUrl: './order.component.html',
   styleUrl: './order.component.scss',
 })
-export class OrderComponent {
+export class OrderComponent implements OnInit {
   private readonly cart = inject(CartService);
   private readonly router = inject(Router);
+  private readonly addressBook = inject(AddressService);
+
+  readonly addresses = this.addressBook.addresses;
+  readonly slots = signal<{ value: string; label: string }[]>([]);
 
   readonly lines = this.cart.lines;
   readonly totalPrice = this.cart.totalPrice;
@@ -36,6 +48,25 @@ export class OrderComponent {
 
   update<K extends keyof CheckoutOptions>(key: K, value: CheckoutOptions[K]): void {
     this.cart.updateCheckout({ [key]: value } as Partial<CheckoutOptions>);
+  }
+
+  /** Preselects the default address, and drops a selection whose address has been deleted. */
+  async ngOnInit(): Promise<void> {
+    await this.addressBook.loadAddresses();
+    const { addressId, address, scheduledFor } = this.checkout();
+    const selected = this.addresses().find((a) => a.id === addressId);
+    const preferred = address ? undefined : this.addresses().find((a) => a.isDefault);
+    this.cart.selectAddress(selected ?? preferred ?? null);
+    if (scheduledFor) this.slots.set(buildScheduleSlots(new Date()));
+  }
+
+  selectAddress(value: string): void {
+    this.cart.selectAddress(this.addresses().find((a) => a.id === Number(value)) ?? null);
+  }
+
+  scheduleForLater(later: boolean): void {
+    this.slots.set(later ? buildScheduleSlots(new Date()) : []);
+    this.update('scheduledFor', this.slots()[0]?.value ?? '');
   }
 
   spiceLabel(level?: string): string {

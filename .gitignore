@@ -25,6 +25,7 @@ pnpm-debug.log*
 
 # --- Backend ---
 backend/node_modules/
+backend/coverage/
 
 # --- SmartTests / Playwright (created after /testchimp init) ---
 tests/node_modules/
@@ -37,6 +38,7 @@ blob-report/
 web/dist/
 web/.angular/
 web/node_modules/
+web/coverage/
 
 # --- Docker (local overrides only) ---
 docker-compose.override.yml
@@ -50,7 +52,9 @@ docker-compose.override.yml
 *.out
 
 .claude/.mcp.json
-.testchimp/
+# TestChimp: keep only the coverage config; reports and credentials stay local
+**/.testchimp/*
+!/.testchimp/coverage.json
 tests/test-results/
 tests/playwright-report/
 tests/blob-report/

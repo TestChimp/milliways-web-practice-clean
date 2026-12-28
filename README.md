@@ -12,6 +12,16 @@ A demo restaurant stack inspired by The Restaurant at the End of the Universe: *
 | `web/` | **Angular** SPA — menu, cart, checkout, delivery, account |
 | `guide/` | QA training guide for TestChimp workflows — start with **`guide/TESTING_GUIDE.md`** |
 
+## Features
+
+- Browse the menu, choose spice levels and build an order
+- Checkout with four delivery methods, destination planets, payment methods, tips and coupons
+- Track a delivery
+- **New in 1.1.0:** cancel an order, request a refund, schedule a delivery, keep an address book and filter order history
+- Account page with past orders and total spent
+
+The API is described in [`backend/openapi.yaml`](backend/openapi.yaml).
+
 ## Purpose
 
 This is a **web starter app** for learning [TestChimp](https://testchimp.io). Fork it and add your own SmartTests (Playwright), test plans, TrueCoverage instrumentation, GitHub Actions CI, and workflows from scratch.
@@ -36,6 +46,32 @@ This application contains intentionally placed bugs for testing purposes.
 The local API is exposed at `http://localhost:3001`. The Angular dev server proxies API calls via `web/proxy.conf.json`.
 
 Optional: `./scripts/qa/local-up.sh` (Docker + health wait).
+
+## Tests
+
+Start the backend and the web app first (see above).
+
+| What | Command |
+|------|---------|
+| End to end and API (Playwright) | `cd tests && npm install && BASE_URL=http://localhost:4200 npm test` |
+| Backend unit tests (Node 22 or later) | `cd backend && npm install && npm test` |
+| Web unit tests (needs Chrome) | `cd web && npm install && npm test` |
+| Unit coverage reports | `npm run test:coverage` in `backend/` and in `web/` (writes `coverage/lcov.info`) |
+
+One end to end test (express delivery countdown) fails because of an intentional bug.
+
+Test plans (stories and scenarios) are in `plans/`. Tests link to scenarios with `scenario` annotations.
+
+### Code coverage
+
+[`.testchimp/coverage.json`](.testchimp/coverage.json) tells TestChimp how to measure the `web` and `backend` components. To measure server code, start the API with the Node inspector (off by default):
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.coverage.yml up --build -d
+cd tests && TESTCHIMP_ENABLE_CODE_COVERAGE=1 BASE_URL=http://localhost:4200 npm test
+```
+
+This needs a TestChimp API key in `TESTCHIMP_API_KEY`. The Angular dev server already serves the source maps the browser collector needs. Commit before measuring: coverage is matched to committed code.
 
 ## Community
 

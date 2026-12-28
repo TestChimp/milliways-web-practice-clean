@@ -109,12 +109,15 @@ header {
   }
 
   li {
-    display: grid;
-    grid-template-columns: 1fr auto auto;
-    gap: 0.5rem;
     padding: 0.6rem 0;
     border-bottom: 1px solid #f0f0f0;
     font-size: 0.9rem;
+  }
+
+  .order-row {
+    display: grid;
+    grid-template-columns: 1fr auto auto;
+    gap: 0.5rem;
 
     .status {
       text-transform: capitalize;
@@ -124,6 +127,132 @@ header {
     .amount {
       font-weight: 600;
     }
+  }
+}
+
+.section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.5rem;
+
+  h3 {
+    margin: 0;
+  }
+
+  label {
+    font-size: 0.85rem;
+    color: #666;
+  }
+}
+
+select,
+input {
+  padding: 0.4rem 0.5rem;
+  border: 1px solid #ddd;
+  border-radius: 6px;
+  font: inherit;
+}
+
+.note {
+  margin: 0.2rem 0 0;
+  font-size: 0.8rem;
+  color: #888;
+
+  &.refunded {
+    color: #2e7d32;
+  }
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 0.4rem;
+}
+
+.link {
+  background: none;
+  border: none;
+  padding: 0;
+  color: #d97700;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.pill {
+  padding: 0.4rem 0.9rem;
+  border: 1px solid #ff8c00;
+  border-radius: 999px;
+  background: #ff8c00;
+  color: #fff;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+
+  &.danger {
+    background: #fff;
+    border-color: #c62828;
+    color: #c62828;
+  }
+}
+
+.refund-form {
+  margin-top: 0.5rem;
+  padding: 0.6rem;
+  background: #faf7f2;
+  border-radius: 8px;
+
+  label {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+  }
+}
+
+.address-book {
+  margin-top: 1.25rem;
+
+  h3 {
+    margin: 0 0 0.75rem;
+    font-size: 1rem;
+  }
+
+  ul {
+    list-style: none;
+    margin: 0 0 0.75rem;
+    padding: 0;
+  }
+
+  li {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.5rem 0;
+    border-bottom: 1px solid #f0f0f0;
+    font-size: 0.9rem;
+  }
+
+  .tag {
+    margin-left: 0.4rem;
+    padding: 0.05rem 0.45rem;
+    border-radius: 999px;
+    background: #fff1dc;
+    color: #b35f00;
+    font-size: 0.7rem;
+  }
+}
+
+.address-form {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+
+  input,
+  select {
+    min-width: 0;
   }
 }
 

@@ -1,4 +1,4 @@
-import { DecimalPipe, TitleCasePipe } from '@angular/common';
+import { DatePipe, DecimalPipe, TitleCasePipe } from '@angular/common';
 import { Component, inject, OnDestroy, OnInit, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { CartService } from '../../core/cart.service';
@@ -7,7 +7,7 @@ import { emitProductEvent } from '../../core/rum';
 @Component({
   selector: 'app-delivery',
   standalone: true,
-  imports: [DecimalPipe, TitleCasePipe],
+  imports: [DatePipe, DecimalPipe, TitleCasePipe],
   templateUrl: './delivery.component.html',
   styleUrl: './delivery.component.scss',
 })

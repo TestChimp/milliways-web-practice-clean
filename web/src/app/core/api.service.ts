@@ -9,6 +9,10 @@ import {
   CreateOrderRequest,
   menuItemFromDto,
   MenuSection,
+  NewAddress,
+  OrderStatusFilter,
+  RefundReason,
+  SavedAddress,
 } from './models';
 
 @Injectable({ providedIn: 'root' })
@@ -45,9 +49,10 @@ export class ApiService {
       .pipe(map((r) => r.order));
   }
 
-  fetchOrders(token: string): Observable<BackendOrder[]> {
+  fetchOrders(token: string, status: OrderStatusFilter = ''): Observable<BackendOrder[]> {
+    const query = status ? `?status=${status}` : '';
     return this.http
-      .get<{ orders: BackendOrder[] }>(`${this.base}/orders`, this.authHeaders(token))
+      .get<{ orders: BackendOrder[] }>(`${this.base}/orders${query}`, this.authHeaders(token))
       .pipe(map((r) => r.orders));
   }
 
@@ -55,6 +60,34 @@ export class ApiService {
     return this.http
       .get<{ order: BackendOrderStatus }>(`${this.base}/orders/${orderId}/status`, this.authHeaders(token))
       .pipe(map((r) => r.order));
+  }
+
+  cancelOrder(orderId: number, token: string): Observable<BackendOrder> {
+    return this.http
+      .post<{ order: BackendOrder }>(`${this.base}/orders/${orderId}/cancel`, {}, this.authHeaders(token))
+      .pipe(map((r) => r.order));
+  }
+
+  refundOrder(orderId: number, reason: RefundReason, token: string): Observable<BackendOrder> {
+    return this.http
+      .post<{ order: BackendOrder }>(`${this.base}/orders/${orderId}/refund`, { reason }, this.authHeaders(token))
+      .pipe(map((r) => r.order));
+  }
+
+  fetchAddresses(token: string): Observable<SavedAddress[]> {
+    return this.http
+      .get<{ addresses: SavedAddress[] }>(`${this.base}/addresses`, this.authHeaders(token))
+      .pipe(map((r) => r.addresses));
+  }
+
+  createAddress(address: NewAddress, token: string): Observable<SavedAddress> {
+    return this.http
+      .post<{ address: SavedAddress }>(`${this.base}/addresses`, address, this.authHeaders(token))
+      .pipe(map((r) => r.address));
+  }
+
+  deleteAddress(addressId: number, token: string): Observable<void> {
+    return this.http.delete<void>(`${this.base}/addresses/${addressId}`, this.authHeaders(token));
   }
 
   private authHeaders(token: string) {

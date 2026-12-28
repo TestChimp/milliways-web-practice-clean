@@ -29,23 +29,118 @@
     </div>
 
     <section class="history">
-      <h3>Past Orders</h3>
-      @if (loading()) {
+      <div class="section-head">
+        <h3>Past Orders</h3>
+        <label>
+          Show
+          <select aria-label="Filter orders" (change)="filterBy($any($event.target).value)">
+            @for (f of statusFilters; track f.value) {
+              <option [value]="f.value" [selected]="statusFilter() === f.value">{{ f.label }}</option>
+            }
+          </select>
+        </label>
+      </div>
+      @if (actionError()) {
+        <p class="err" role="alert">{{ actionError() }}</p>
+      }
+      @if (loading() && orders().length === 0) {
         <p class="muted">Loading orders...</p>
       } @else if (error()) {
         <p class="err">{{ error() }}</p>
-      } @else if (orders().length === 0) {
-        <p class="muted">No orders yet</p>
+      } @else if (visibleOrders().length === 0) {
+        <p class="muted">{{ statusFilter() ? 'No ' + statusFilter() + ' orders' : 'No orders yet' }}</p>
       } @else {
         <ul>
-          @for (order of orders(); track order.id) {
+          @for (order of visibleOrders(); track order.id) {
             <li>
-              <span>Order #{{ order.id }}</span>
-              <span class="status">{{ order.status }}</span>
-              <span class="amount">₭{{ order.totalCents / 100 | number: '1.2-2' }}</span>
+              <div class="order-row">
+                <span>Order #{{ order.id }}</span>
+                <span class="status">{{ order.status }}</span>
+                <span class="amount">₭{{ order.totalCents / 100 | number: '1.2-2' }}</span>
+              </div>
+              @if (order.scheduledFor && order.status !== 'cancelled') {
+                <p class="note">Scheduled for {{ order.scheduledFor | date: 'EEE d MMM, HH:mm' }}</p>
+              }
+              @if (order.refundedCents) {
+                <p class="note refunded">Refunded ₭{{ order.refundedCents / 100 | number: '1.2-2' }}</p>
+              }
+              @if (refundingId() === order.id) {
+                <div class="refund-form">
+                  <label>
+                    What went wrong?
+                    <select aria-label="Refund reason" (change)="refundReason.set($any($event.target).value)">
+                      @for (r of refundReasons; track r.value) {
+                        <option [value]="r.value" [selected]="refundReason() === r.value">{{ r.label }}</option>
+                      }
+                    </select>
+                  </label>
+                  <div class="actions">
+                    <button type="button" class="link" (click)="refundingId.set(null)">Never mind</button>
+                    <button type="button" class="pill" (click)="submitRefund(order.id)">Send request</button>
+                  </div>
+                </div>
+              } @else if (canCancel(order) || canRefund(order)) {
+                <div class="actions">
+                  @if (canRefund(order)) {
+                    <button type="button" class="link" (click)="openRefund(order.id)">Request refund</button>
+                  }
+                  @if (canCancel(order)) {
+                    <button type="button" class="pill danger" (click)="cancelOrder(order.id)">Cancel order</button>
+                  }
+                </div>
+              }
             </li>
           }
         </ul>
+      }
+    </section>
+
+    <section class="address-book" aria-label="Address book">
+      <h3>Address book</h3>
+      @if (addresses().length === 0) {
+        <p class="muted">No saved addresses yet</p>
+      } @else {
+        <ul>
+          @for (a of addresses(); track a.id) {
+            <li>
+              <div>
+                <strong>{{ a.label }}</strong>
+                @if (a.isDefault) {
+                  <span class="tag">Default</span>
+                }
+                <p class="note">{{ a.line }}, {{ planetLabel(a.planet) }}</p>
+              </div>
+              <button type="button" class="link" [attr.aria-label]="'Delete ' + a.label" (click)="removeAddress(a.id)">
+                Delete
+              </button>
+            </li>
+          }
+        </ul>
+      }
+      <div class="address-form">
+        <input
+          type="text"
+          aria-label="Address label"
+          placeholder="Label, e.g. Home"
+          [value]="newLabel()"
+          (input)="newLabel.set($any($event.target).value)"
+        />
+        <input
+          type="text"
+          aria-label="Street address"
+          placeholder="Street address"
+          [value]="newLine()"
+          (input)="newLine.set($any($event.target).value)"
+        />
+        <select aria-label="Address planet" (change)="newPlanet.set($any($event.target).value)">
+          @for (p of planets; track p.value) {
+            <option [value]="p.value" [selected]="newPlanet() === p.value">{{ p.label }}</option>
+          }
+        </select>
+        <button type="button" class="pill" (click)="saveAddress()">Save address</button>
+      </div>
+      @if (addressError()) {
+        <p class="err" role="alert">{{ addressError() }}</p>
       }
     </section>
 

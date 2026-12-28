@@ -4,6 +4,15 @@ import express from 'express';
 import { query, waitForDatabase, withTransaction } from './db.js';
 import { initializeDatabase } from './schema.js';
 import { CheckoutError, SPICE_LEVELS, normalizeCheckout, priceOrder, validateCheckout } from './checkout.js';
+import { assertCancellable, normalizeReason } from './cancellation.js';
+import { REFUND_REASONS, assertRefundable, refundAmountCents, refundableUntil } from './refunds.js';
+import {
+  addressDto,
+  assertAddressLimit,
+  nextDefaultId,
+  parseAddress,
+} from './addresses.js';
+import { assertSchedulable, minutesUntil, parseScheduledFor } from './scheduling.js';
 
 const app = express();
 const port = Number(process.env.PORT ?? 3000);
@@ -46,6 +55,10 @@ function orderDto(row) {
     },
     payment: { method: row.payment_method, tipPercent: row.tip_percent },
     couponCode: row.coupon_code,
+    scheduledFor: row.scheduled_for,
+    cancelledAt: row.cancelled_at,
+    refundedCents: row.refunded_cents,
+    refundableUntil: refundableUntil(row),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -75,6 +88,24 @@ async function requireUser(req, res, next) {
   } catch (error) {
     return next(error);
   }
+}
+
+/** The status query parameter of GET /orders. Anything unknown means "no filter". */
+function parseStatusFilter(value) {
+  const status = String(value ?? '').trim().toLowerCase();
+  return ['received', 'preparing', 'out_for_delivery', 'delivered', 'cancelled'].includes(status) ? status : null;
+}
+
+/** Loads and locks one of the user's orders, so two requests cannot change it at once. */
+async function findOwnOrder(client, orderId, userId) {
+  const result = await client.query('SELECT * FROM orders WHERE id = $1 AND user_id = $2 FOR UPDATE', [
+    orderId,
+    userId,
+  ]);
+  if (result.rowCount === 0) {
+    throw new CheckoutError(404, 'Order not found');
+  }
+  return result.rows[0];
 }
 
 app.get('/health', (_req, res) => {
@@ -173,7 +204,28 @@ app.post('/orders', requireUser, async (req, res, next) => {
     }
 
     const checkout = normalizeCheckout(body);
+    // A saved address decides both the street and the planet of a delivery.
+    if (checkout.addressId !== null) {
+      if (!Number.isInteger(checkout.addressId)) {
+        throw new CheckoutError(400, 'Invalid address id');
+      }
+      const saved = await query('SELECT line, planet FROM addresses WHERE id = $1 AND user_id = $2', [
+        checkout.addressId,
+        req.user.id,
+      ]);
+      if (saved.rowCount === 0) {
+        throw new CheckoutError(422, 'Saved address not found');
+      }
+      const { line, planet } = saved.rows[0];
+      checkout.delivery = { ...checkout.delivery, address: line, planet };
+    }
     validateCheckout(checkout);
+
+    let scheduledFor = null;
+    if (checkout.scheduledFor !== null) {
+      scheduledFor = parseScheduledFor(checkout.scheduledFor);
+      assertSchedulable(scheduledFor, checkout.delivery.method);
+    }
 
     const order = await withTransaction(async (client) => {
       const orderItems = [];
@@ -215,8 +267,8 @@ app.post('/orders', requireUser, async (req, res, next) => {
         `INSERT INTO orders (
            user_id, status, total_cents, delivery_method, planet, delivery_address, delivery_instructions,
            payment_method, tip_percent, coupon_code, subtotal_cents, delivery_fee_cents, discount_cents,
-           tip_cents, estimated_minutes
-         ) VALUES ($1, 'received', $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+           tip_cents, estimated_minutes, address_id, scheduled_for
+         ) VALUES ($1, 'received', $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
          RETURNING *`,
         [
           req.user.id,
@@ -232,7 +284,9 @@ app.post('/orders', requireUser, async (req, res, next) => {
           price.deliveryFeeCents,
           price.discountCents,
           price.tipCents,
-          price.estimatedMinutes,
+          scheduledFor ? minutesUntil(scheduledFor) : price.estimatedMinutes,
+          checkout.addressId,
+          scheduledFor,
         ],
       );
       const createdOrder = orderResult.rows[0];
@@ -262,9 +316,10 @@ app.post('/orders', requireUser, async (req, res, next) => {
 
 app.get('/orders', requireUser, async (req, res, next) => {
   try {
+    const status = req.query.status === undefined ? null : parseStatusFilter(req.query.status);
     const result = await query(
-      'SELECT * FROM orders WHERE user_id = $1 ORDER BY created_at DESC',
-      [req.user.id],
+      `SELECT * FROM orders WHERE user_id = $1 ${status ? 'AND status = $2' : ''} ORDER BY created_at DESC`,
+      status ? [req.user.id, status] : [req.user.id],
     );
 
     return res.json({ orders: result.rows.map(orderDto) });
@@ -300,6 +355,139 @@ app.get('/orders/:id/status', requireUser, async (req, res, next) => {
         updatedAt: order.updated_at,
       },
     });
+  } catch (error) {
+    return next(error);
+  }
+});
+
+app.post('/orders/:id/cancel', requireUser, async (req, res, next) => {
+  try {
+    const orderId = Number(req.params.id);
+    if (!Number.isInteger(orderId)) {
+      return res.status(400).json({ error: 'Invalid order id' });
+    }
+    const reason = normalizeReason(req.body?.reason);
+
+    const order = await withTransaction(async (client) => {
+      assertCancellable(await findOwnOrder(client, orderId, req.user.id));
+      const result = await client.query(
+        `UPDATE orders SET status = 'cancelled', cancelled_at = NOW(), cancel_reason = $2, updated_at = NOW()
+         WHERE id = $1 RETURNING *`,
+        [orderId, reason],
+      );
+      return result.rows[0];
+    });
+
+    return res.json({ order: orderDto(order) });
+  } catch (error) {
+    return next(error);
+  }
+});
+
+app.post('/orders/:id/refund', requireUser, async (req, res, next) => {
+  try {
+    const orderId = Number(req.params.id);
+    if (!Number.isInteger(orderId)) {
+      return res.status(400).json({ error: 'Invalid order id' });
+    }
+    const { reason, amountCents: requestedCents = null } = req.body ?? {};
+    if (!REFUND_REASONS.includes(reason)) {
+      return res.status(400).json({ error: 'A refund reason is required' });
+    }
+    if (requestedCents !== null && (!Number.isInteger(requestedCents) || requestedCents <= 0)) {
+      return res.status(400).json({ error: 'Refund amount must be a positive number of cents' });
+    }
+
+    const { order, refund } = await withTransaction(async (client) => {
+      const current = await findOwnOrder(client, orderId, req.user.id);
+      assertRefundable(current);
+      const amountCents = refundAmountCents(current, reason, requestedCents);
+
+      const inserted = await client.query(
+        'INSERT INTO refunds (order_id, amount_cents, reason) VALUES ($1, $2, $3) RETURNING *',
+        [orderId, amountCents, reason],
+      );
+      const updated = await client.query(
+        'UPDATE orders SET refunded_cents = $2, updated_at = NOW() WHERE id = $1 RETURNING *',
+        [orderId, amountCents],
+      );
+      return { order: updated.rows[0], refund: inserted.rows[0] };
+    });
+
+    return res.status(201).json({
+      refund: {
+        id: refund.id,
+        orderId: refund.order_id,
+        amountCents: refund.amount_cents,
+        reason: refund.reason,
+        createdAt: refund.created_at,
+      },
+      order: orderDto(order),
+    });
+  } catch (error) {
+    return next(error);
+  }
+});
+
+app.get('/addresses', requireUser, async (req, res, next) => {
+  try {
+    const result = await query(
+      'SELECT * FROM addresses WHERE user_id = $1 ORDER BY is_default DESC, id ASC',
+      [req.user.id],
+    );
+    return res.json({ addresses: result.rows.map(addressDto) });
+  } catch (error) {
+    return next(error);
+  }
+});
+
+app.post('/addresses', requireUser, async (req, res, next) => {
+  try {
+    const address = parseAddress(req.body ?? {});
+
+    const row = await withTransaction(async (client) => {
+      const saved = await client.query('SELECT COUNT(*)::int AS count FROM addresses WHERE user_id = $1', [
+        req.user.id,
+      ]);
+      const { count } = saved.rows[0];
+      assertAddressLimit(count);
+
+      // The first address is always the default one.
+      const isDefault = address.isDefault || count === 0;
+      if (isDefault) {
+        await client.query('UPDATE addresses SET is_default = FALSE WHERE user_id = $1', [req.user.id]);
+      }
+      const result = await client.query(
+        'INSERT INTO addresses (user_id, label, line, planet, is_default) VALUES ($1, $2, $3, $4, $5) RETURNING *',
+        [req.user.id, address.label, address.line, address.planet, isDefault],
+      );
+      return result.rows[0];
+    });
+
+    return res.status(201).json({ address: addressDto(row) });
+  } catch (error) {
+    return next(error);
+  }
+});
+
+app.delete('/addresses/:id', requireUser, async (req, res, next) => {
+  try {
+    const addressId = Number(req.params.id);
+
+    await withTransaction(async (client) => {
+      const saved = await client.query('SELECT * FROM addresses WHERE user_id = $1', [req.user.id]);
+      const removed = saved.rows.find((row) => row.id === addressId);
+      if (!removed) {
+        throw new CheckoutError(404, 'Address not found');
+      }
+      await client.query('DELETE FROM addresses WHERE id = $1', [addressId]);
+      const defaultId = nextDefaultId(saved.rows, removed);
+      if (defaultId !== null) {
+        await client.query('UPDATE addresses SET is_default = TRUE WHERE id = $1', [defaultId]);
+      }
+    });
+
+    return res.status(204).end();
   } catch (error) {
     return next(error);
   }

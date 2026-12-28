@@ -12,6 +12,9 @@
           <span class="saved">(saved ₭{{ o.breakdown.discountCents / 100 | number: '1.2-2' }})</span>
         }
       </p>
+      @if (o.scheduledFor) {
+        <p class="scheduled">Scheduled for {{ o.scheduledFor | date: 'EEE d MMM, HH:mm' }}</p>
+      }
     }
 
     <p class="countdown">
