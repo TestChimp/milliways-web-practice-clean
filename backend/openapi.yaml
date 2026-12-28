@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Milliways API
-  version: 1.0.0
+  version: 1.1.0
   description: Ordering API for Milliways, the Restaurant at the End of the Universe.
 servers:
   - url: http://localhost:3001
@@ -9,6 +9,7 @@ tags:
   - name: auth
   - name: menu
   - name: orders
+  - name: addresses
 paths:
   /health:
     get:
@@ -89,6 +90,8 @@ paths:
         Prices and validates the order. Delivery fees: STANDARD 0, EXPRESS 800, TELEPORT 1500, PICKUP 0 (cents).
         STANDARD and EXPRESS add a distance surcharge outside EARTH. Coupons discount food only.
         TELEPORT is unavailable to KRIKKIT and cannot be paid CASH_ON_DELIVERY. PICKUP is EARTH only.
+        addressId delivers to a saved address. scheduledFor delivers later, 1 hour to 7 days ahead,
+        between 11:00 and 23:00 UTC; TELEPORT cannot be scheduled.
       security: [{ demoToken: [] }]
       requestBody:
         required: true
@@ -108,7 +111,7 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '422':
-          description: Valid shape, but the combination is not allowed (e.g. teleport to Krikkit, cash on teleport, coupon not applicable)
+          description: Valid shape, but not allowed (e.g. teleport to Krikkit, cash on teleport, coupon not applicable, unknown saved address, time slot not available)
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -117,6 +120,12 @@ paths:
       tags: [orders]
       summary: List the signed-in user's orders, newest first
       security: [{ demoToken: [] }]
+      parameters:
+        - name: status
+          in: query
+          required: false
+          description: Only orders with this status. Unknown values are ignored.
+          schema: { $ref: '#/components/schemas/OrderStatus' }
       responses:
         '200':
           description: Orders
@@ -166,7 +175,138 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
+  /orders/{id}/cancel:
+    post:
+      operationId: cancelOrder
+      tags: [orders]
+      summary: Cancel an order
+      description: |
+        Allowed for 10 minutes after placing, or until 30 minutes before a scheduled delivery.
+        Teleported orders cannot be cancelled.
+      security: [{ demoToken: [] }]
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason: { type: string, maxLength: 200 }
+      responses:
+        '200':
+          description: Order cancelled
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OrderEnvelope' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /orders/{id}/refund:
+    post:
+      operationId: refundOrder
+      tags: [orders]
+      summary: Request a refund
+      description: |
+        One refund per order, up to 24 hours after it was due. LATE returns the delivery fee and 10% of
+        the food; other reasons return the food. Without amountCents the full amount due is refunded.
+      security: [{ demoToken: [] }]
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { $ref: '#/components/schemas/RefundReason' }
+                amountCents: { type: integer, minimum: 1 }
+      responses:
+        '201':
+          description: Refund issued
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [refund, order]
+                properties:
+                  refund: { $ref: '#/components/schemas/Refund' }
+                  order: { $ref: '#/components/schemas/Order' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422':
+          description: The amount is more than can be refunded, or nothing can be refunded
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+  /addresses:
+    get:
+      operationId: listAddresses
+      tags: [addresses]
+      summary: List saved addresses, default first
+      security: [{ demoToken: [] }]
+      responses:
+        '200':
+          description: Saved addresses
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [addresses]
+                properties:
+                  addresses:
+                    type: array
+                    items: { $ref: '#/components/schemas/Address' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      operationId: createAddress
+      tags: [addresses]
+      summary: Save an address
+      description: Up to 5 per account. The first one becomes the default.
+      security: [{ demoToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateAddressRequest' }
+      responses:
+        '201':
+          description: Address saved
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [address]
+                properties:
+                  address: { $ref: '#/components/schemas/Address' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /addresses/{id}:
+    delete:
+      operationId: deleteAddress
+      tags: [addresses]
+      summary: Delete a saved address
+      security: [{ demoToken: [] }]
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '204':
+          description: Address deleted
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
 components:
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      schema: { type: integer }
   securitySchemes:
     demoToken:
       type: http
@@ -180,6 +320,16 @@ components:
           schema: { $ref: '#/components/schemas/Error' }
     Unauthorized:
       description: Missing or invalid token / credentials
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    NotFound:
+      description: Not found
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Conflict:
+      description: Not possible in the order's current state
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
@@ -239,7 +389,7 @@ components:
       enum: [MILD, MEDIUM, HOT, SUPERNOVA]
     OrderStatus:
       type: string
-      enum: [received, preparing, out_for_delivery, delivered]
+      enum: [received, preparing, out_for_delivery, delivered, cancelled]
     CreateOrderRequest:
       type: object
       required: [items]
@@ -273,6 +423,13 @@ components:
             tipPercent:
               type: integer
               enum: [0, 10, 15, 20]
+        addressId:
+          type: integer
+          description: A saved address. Replaces delivery.address and delivery.planet.
+        scheduledFor:
+          type: string
+          format: date-time
+          description: Deliver at this time instead of as soon as possible.
         couponCode:
           type: string
           pattern: '^[A-Za-z0-9]{4,12}$'
@@ -304,5 +461,43 @@ components:
             method: { $ref: '#/components/schemas/PaymentMethod' }
             tipPercent: { type: integer }
         couponCode: { type: string, nullable: true }
+        scheduledFor: { type: string, format: date-time, nullable: true }
+        cancelledAt: { type: string, format: date-time, nullable: true }
+        refundedCents: { type: integer }
+        refundableUntil: { type: string, format: date-time }
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
+    OrderEnvelope:
+      type: object
+      required: [order]
+      properties:
+        order: { $ref: '#/components/schemas/Order' }
+    RefundReason:
+      type: string
+      enum: [LATE, WRONG_ITEM, MISSING_ITEM, COLD_FOOD]
+    Refund:
+      type: object
+      required: [id, orderId, amountCents, reason, createdAt]
+      properties:
+        id: { type: integer }
+        orderId: { type: integer }
+        amountCents: { type: integer }
+        reason: { $ref: '#/components/schemas/RefundReason' }
+        createdAt: { type: string, format: date-time }
+    Address:
+      type: object
+      required: [id, label, line, planet, isDefault]
+      properties:
+        id: { type: integer }
+        label: { type: string }
+        line: { type: string }
+        planet: { $ref: '#/components/schemas/Planet' }
+        isDefault: { type: boolean }
+    CreateAddressRequest:
+      type: object
+      required: [label, line]
+      properties:
+        label: { type: string, maxLength: 40 }
+        line: { type: string, maxLength: 120 }
+        planet: { $ref: '#/components/schemas/Planet' }
+        isDefault: { type: boolean }

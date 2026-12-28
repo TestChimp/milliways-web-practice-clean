@@ -42,10 +42,12 @@ export function normalizeCheckout(body) {
       tipPercent: payment.tipPercent ?? 0,
     },
     couponCode: body.couponCode ? String(body.couponCode).trim().toUpperCase() : null,
+    addressId: body.addressId ?? null,
+    scheduledFor: body.scheduledFor ?? null,
   };
 }
 
-export function validateCheckout({ delivery, payment, couponCode }) {
+export function validateCheckout({ delivery, payment, couponCode, addressId }) {
   if (!DELIVERY_METHODS.includes(delivery.method)) {
     throw new CheckoutError(400, `Unknown delivery method ${delivery.method}`);
   }
@@ -57,6 +59,9 @@ export function validateCheckout({ delivery, payment, couponCode }) {
   }
   if (!TIP_PERCENTS.includes(Number(payment.tipPercent))) {
     throw new CheckoutError(400, 'Tip must be 0, 10, 15 or 20 percent');
+  }
+  if (delivery.method === 'PICKUP' && addressId != null) {
+    throw new CheckoutError(400, 'Pickup orders do not use a saved address');
   }
   if (delivery.method !== 'PICKUP' && !String(delivery.address ?? '').trim()) {
     throw new CheckoutError(400, 'Delivery address is required unless you pick up');
