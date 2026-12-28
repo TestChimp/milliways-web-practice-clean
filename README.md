@@ -62,6 +62,10 @@ One end to end test (express delivery countdown) fails because of an intentional
 
 Test plans (stories and scenarios) are in `plans/`. Tests link to scenarios with `scenario` annotations.
 
+### Feature flags
+
+The order page reads three flags through OpenFeature ([`feature-flags.ts`](web/src/app/core/feature-flags.ts)): `teleport-delivery`, `checkout-coupon-field` and `checkout-tip-presets`. `@testchimp/flags` reports which arm each test ran. To try another arm, set `window.__MILLIWAYS_FLAGS` before the app loads, as `tests/e2e/orders/checkout-flags.spec.js` does.
+
 ### Code coverage
 
 [`.testchimp/coverage.json`](.testchimp/coverage.json) tells TestChimp how to measure the `web` and `backend` components. To measure server code, start the API with the Node inspector (off by default):

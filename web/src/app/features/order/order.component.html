@@ -138,15 +138,17 @@
         </select>
       </label>
 
-      <label class="field">
-        Coupon code
-        <input
-          type="text"
-          aria-label="Coupon code"
-          [value]="checkout().couponCode"
-          (input)="update('couponCode', $any($event.target).value)"
-        />
-      </label>
+      @if (couponFieldEnabled) {
+        <label class="field">
+          Coupon code
+          <input
+            type="text"
+            aria-label="Coupon code"
+            [value]="checkout().couponCode"
+            (input)="update('couponCode', $any($event.target).value)"
+          />
+        </label>
+      }
     </section>
 
     @if (orderError()) {
