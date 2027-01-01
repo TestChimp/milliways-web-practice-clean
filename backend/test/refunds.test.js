@@ -47,3 +47,23 @@ describe('refund window', () => {
     assert.throws(() => assertRefundable(order({ refunded_cents: 100 }), now), { statusCode: 409 });
   });
 });
+
+describe('refund refusals', () => {
+  test('closes a day after the order was placed', () => {
+    assert.throws(() => assertRefundable(order(), new Date('2026-12-02T12:01:00Z')), {
+      message: 'The refund window has closed',
+    });
+    assert.doesNotThrow(() => assertRefundable(order(), new Date('2026-12-02T11:59:00Z')));
+  });
+
+  test('refuses when nothing is left to give back', () => {
+    const paidBack = order({ refunded_cents: 3520 });
+    assert.equal(maxRefundCents(paidBack, 'WRONG_ITEM'), 0);
+    assert.throws(() => refundAmountCents(paidBack, 'WRONG_ITEM'), { message: 'Nothing can be refunded on this order' });
+  });
+
+  test('never refunds more than the guest paid', () => {
+    const almostDone = order({ refunded_cents: 3000 });
+    assert.equal(maxRefundCents(almostDone, 'WRONG_ITEM'), 520);
+  });
+});
