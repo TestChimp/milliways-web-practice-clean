@@ -10,31 +10,23 @@ test.describe('Checkout', () => {
 
   test('place a standard delivery order to Earth paid by card', {
     tag: '@smoke',
-    annotation: [
-      { type: 'scenario', description: '#TS-107' },
-      { type: 'scenario', description: '#TS-115' },
-    ],
-  }, async ({ page, markScreenState }) => {
+  }, async ({ page }) => {
     const app = new Milliways(page);
     await app.addItem('Ameglian Major Cow', { spice: 'Medium' });
     await app.addItem('Water', { quantity: 2 });
     await app.openOrder();
-    await markScreenState('Order');
 
     await app.fillCheckout({ delivery: 'Standard', planet: 'Earth', payment: 'Card' });
-    await markScreenState('Order', 'checkout options filled');
     await app.placeOrder();
 
     await expect(page).toHaveURL(/\/delivery$/);
     await expect(page.getByRole('heading', { name: /Ameglian Major Cow is on its way/ })).toBeVisible();
     await expect(page.getByText('Status: Received')).toBeVisible();
     await expect(page.getByText(/Standard delivery · Total ₭41\.00/)).toBeVisible();
-    await markScreenState('Delivery');
   });
 
   test('express delivery adds the express fee', {
     tag: '@regression',
-    annotation: [{ type: 'scenario', description: '#TS-108' }],
   }, async ({ page }) => {
     const app = new Milliways(page);
     await app.addItem('Green Salad');
@@ -52,7 +44,6 @@ test.describe('Checkout', () => {
 
   test('DONTPANIC coupon takes 42% off the food subtotal', {
     tag: '@regression',
-    annotation: [{ type: 'scenario', description: '#TS-111' }],
   }, async ({ page }) => {
     const app = new Milliways(page);
     await app.addItem('Krikkit Fried Logic');
@@ -69,8 +60,7 @@ test.describe('Checkout', () => {
 
   test('unknown coupon codes are rejected', {
     tag: '@regression',
-    annotation: [{ type: 'scenario', description: '#TS-112' }],
-  }, async ({ page, markScreenState }) => {
+  }, async ({ page }) => {
     const app = new Milliways(page);
     await app.addItem('Coffee');
     await app.openOrder();
@@ -80,6 +70,5 @@ test.describe('Checkout', () => {
 
     await expect(page.getByRole('alert')).toHaveText('Coupon FREELUNCH is not valid');
     await expect(page).toHaveURL(/\/order$/);
-    await markScreenState('Order', 'rejected');
   });
 });

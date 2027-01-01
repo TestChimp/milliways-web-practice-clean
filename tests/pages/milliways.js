@@ -1,6 +1,6 @@
 import { expect } from '@playwright/test';
 
-/** Small page helpers shared by the Milliways UI SmartTests. */
+/** Small page helpers shared by the Milliways UI tests. */
 export class Milliways {
   constructor(page) {
     this.page = page;

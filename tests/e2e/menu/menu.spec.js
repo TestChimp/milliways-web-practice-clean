@@ -10,11 +10,9 @@ test.describe('Menu', () => {
 
   test('menu shows main dishes and drinks with prices', {
     tag: '@regression',
-    annotation: [{ type: 'scenario', description: '#TS-104' }],
-  }, async ({ page, markScreenState }) => {
+  }, async ({ page }) => {
     await expect(page.getByRole('heading', { name: 'MAIN DISHES' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'DRINKS' })).toBeVisible();
-    await markScreenState('Menu');
 
     const steak = page.getByRole('button', { name: /Ameglian Major Cow/ });
     await expect(steak).toContainText('₭35.00');
@@ -24,12 +22,10 @@ test.describe('Menu', () => {
 
   test('add a menu item with a chosen quantity to the order', {
     tag: '@smoke',
-    annotation: [{ type: 'scenario', description: '#TS-105' }],
-  }, async ({ page, markScreenState }) => {
+  }, async ({ page }) => {
     const app = new Milliways(page);
 
     await page.getByRole('button', { name: /Green Salad/ }).click();
-    await markScreenState('Menu', 'item dialog');
     await page.getByRole('dialog').getByRole('button', { name: 'Increase quantity' }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Increase quantity' }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Add to Order' }).click();
@@ -37,7 +33,6 @@ test.describe('Menu', () => {
     const bar = page.getByRole('button', { name: /View Order/ });
     await expect(bar).toContainText('3 items');
     await expect(bar).toContainText('₭66.00');
-    await markScreenState('Menu', 'order in progress');
 
     await app.openOrder();
     const line = page.locator('.line-list li').filter({ hasText: 'Green Salad' });
@@ -47,7 +42,6 @@ test.describe('Menu', () => {
 
   test('choose a spice level for a main dish', {
     tag: '@regression',
-    annotation: [{ type: 'scenario', description: '#TS-106' }],
   }, async ({ page }) => {
     const app = new Milliways(page);
 

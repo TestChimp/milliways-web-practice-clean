@@ -10,7 +10,6 @@ const order = (overrides = {}) => ({
 test.describe('Orders API', () => {
   test('standard delivery to Earth is priced at the food subtotal', {
     tag: '@smoke',
-    annotation: [{ type: 'scenario', description: '#TS-107' }],
   }, async ({ request, authedApi }) => {
     const res = await request.post(`${authedApi.base}/orders`, { headers: authedApi.headers, data: order() });
 
@@ -24,7 +23,6 @@ test.describe('Orders API', () => {
 
   test('express delivery to Magrathea adds the express fee and planet surcharge', {
     tag: '@regression',
-    annotation: [{ type: 'scenario', description: '#TS-108' }],
   }, async ({ request, authedApi }) => {
     const res = await request.post(`${authedApi.base}/orders`, {
       headers: authedApi.headers,
@@ -45,7 +43,6 @@ test.describe('Orders API', () => {
 
   test('DONTPANIC coupon discounts food only', {
     tag: '@regression',
-    annotation: [{ type: 'scenario', description: '#TS-111' }],
   }, async ({ request, authedApi }) => {
     const res = await request.post(`${authedApi.base}/orders`, {
       headers: authedApi.headers,
@@ -61,7 +58,6 @@ test.describe('Orders API', () => {
 
   test('unknown coupon is rejected with 400', {
     tag: '@regression',
-    annotation: [{ type: 'scenario', description: '#TS-112' }],
   }, async ({ request, authedApi }) => {
     const res = await request.post(`${authedApi.base}/orders`, {
       headers: authedApi.headers,
@@ -74,7 +70,6 @@ test.describe('Orders API', () => {
 
   test('delivery order without an address is rejected with 400', {
     tag: '@regression',
-    annotation: [{ type: 'scenario', description: '#TS-114' }],
   }, async ({ request, authedApi }) => {
     const res = await request.post(`${authedApi.base}/orders`, {
       headers: authedApi.headers,
@@ -87,7 +82,6 @@ test.describe('Orders API', () => {
 
   test('placed orders appear in the list and report their status', {
     tag: '@regression',
-    annotation: [{ type: 'scenario', description: '#TS-115' }],
   }, async ({ request, authedApi }) => {
     const created = await request.post(`${authedApi.base}/orders`, { headers: authedApi.headers, data: order() });
     const { order: placed } = await created.json();
@@ -103,7 +97,6 @@ test.describe('Orders API', () => {
 
   test('a new order can be cancelled and is marked cancelled in the history', {
     tag: '@regression',
-    annotation: [{ type: 'scenario', description: '#TS-118' }],
   }, async ({ request, authedApi }) => {
     const created = await request.post(`${authedApi.base}/orders`, { headers: authedApi.headers, data: order() });
     const { order: placed } = await created.json();
@@ -123,7 +116,6 @@ test.describe('Orders API', () => {
 
   test('a saved address decides where an order is delivered', {
     tag: '@regression',
-    annotation: [{ type: 'scenario', description: '#TS-122' }],
   }, async ({ request, authedApi }) => {
     const saved = await request.post(`${authedApi.base}/addresses`, {
       headers: authedApi.headers,

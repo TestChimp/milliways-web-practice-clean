@@ -10,7 +10,6 @@ A demo restaurant stack inspired by The Restaurant at the End of the Universe: *
 |------|----------|
 | `backend/` | Node demo API and Docker image |
 | `web/` | **Angular** SPA — menu, cart, checkout, delivery, account |
-| `guide/` | QA training guide for TestChimp workflows — start with **`guide/TESTING_GUIDE.md`** |
 
 ## Features
 
@@ -24,9 +23,7 @@ The API is described in [`backend/openapi.yaml`](backend/openapi.yaml).
 
 ## Purpose
 
-This is a **web starter app** for learning [TestChimp](https://testchimp.io). Fork it and add your own SmartTests (Playwright), test plans, TrueCoverage instrumentation, GitHub Actions CI, and workflows from scratch.
-
-Follow **`guide/TESTING_GUIDE.md`** in order: baseline SmartTests → **CI on pull requests** → coupon feature PR (where CI should show a green check).
+This is a **web starter app** for practising end-to-end and API testing with Playwright. Fork it and add your own tests.
 
 The app features a food ordering flow with a space-themed menu, shopping cart, delivery tracking, and user account — providing UI journeys to practice **web** testing.
 
@@ -60,22 +57,9 @@ Start the backend and the web app first (see above).
 
 One end to end test (express delivery countdown) fails because of an intentional bug.
 
-Test plans (stories and scenarios) are in `plans/`. Tests link to scenarios with `scenario` annotations.
-
 ### Feature flags
 
-The order page reads three flags through OpenFeature ([`feature-flags.ts`](web/src/app/core/feature-flags.ts)): `teleport-delivery`, `checkout-coupon-field` and `checkout-tip-presets`. `@testchimp/flags` reports which arm each test ran. To try another arm, set `window.__MILLIWAYS_FLAGS` before the app loads, as `tests/e2e/orders/checkout-flags.spec.js` does.
-
-### Code coverage
-
-[`.testchimp/coverage.json`](.testchimp/coverage.json) tells TestChimp how to measure the `web` and `backend` components. To measure server code, start the API with the Node inspector (off by default):
-
-```bash
-docker compose -f docker-compose.yml -f docker-compose.coverage.yml up --build -d
-cd tests && TESTCHIMP_ENABLE_CODE_COVERAGE=1 BASE_URL=http://localhost:4200 npm test
-```
-
-This needs a TestChimp API key in `TESTCHIMP_API_KEY`. The Angular dev server already serves the source maps the browser collector needs. Commit before measuring: coverage is matched to committed code.
+The order page reads three flags through OpenFeature ([`feature-flags.ts`](web/src/app/core/feature-flags.ts)): `teleport-delivery`, `checkout-coupon-field` and `checkout-tip-presets`. To try another arm, set `window.__MILLIWAYS_FLAGS` before the app loads, as `tests/e2e/orders/checkout-flags.spec.js` does.
 
 ## Community
 
