@@ -13,7 +13,6 @@ import {
   RefundReason,
 } from '../../core/models';
 import { OrdersService } from '../../core/orders.service';
-import { countBucket, emitProductEvent } from '../../core/rum';
 
 @Component({
   selector: 'app-account',
@@ -54,9 +53,7 @@ export class AccountComponent implements OnInit {
 
   ngOnInit(): void {
     void this.addressBook.loadAddresses();
-    void this.ordersService.loadOrders().then(() =>
-      emitProductEvent('order-history-viewed', { 'history.order_count_bucket': countBucket(this.orders().length) }),
-    );
+    void this.ordersService.loadOrders();
   }
 
   totalSpent(): number {

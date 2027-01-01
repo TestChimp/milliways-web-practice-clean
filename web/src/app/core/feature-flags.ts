@@ -1,5 +1,4 @@
 import { InMemoryProvider, OpenFeature } from '@openfeature/web-sdk';
-import { createOpenFeatureHook } from '@testchimp/flags/web';
 
 /**
  * Checkout feature flags, read through OpenFeature.
@@ -38,8 +37,6 @@ export async function initFeatureFlags(overrides: Record<string, string> = brows
     }),
   );
   OpenFeature.clearHooks();
-  // Tells TestChimp which arm a test ran. Does nothing outside a test.
-  OpenFeature.addHooks(createOpenFeatureHook());
   await OpenFeature.setProviderAndWait(new InMemoryProvider(flags));
 }
 

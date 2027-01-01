@@ -16,7 +16,6 @@ async function openOrderWithFlags(page, user, flags = {}) {
 test.describe('Checkout feature flags', () => {
   test('teleport delivery is hidden while its kill switch is off', {
     tag: '@regression',
-    annotation: [{ type: 'scenario', description: '#TS-110' }],
   }, async ({ page, newUser }) => {
     await openOrderWithFlags(page, newUser, { 'teleport-delivery': 'false' });
 
@@ -26,7 +25,6 @@ test.describe('Checkout feature flags', () => {
 
   test('coupon field is hidden while its rollout is off', {
     tag: '@regression',
-    annotation: [{ type: 'scenario', description: '#TS-111' }],
   }, async ({ page, newUser }) => {
     await openOrderWithFlags(page, newUser, { 'checkout-coupon-field': 'false' });
 
@@ -36,7 +34,6 @@ test.describe('Checkout feature flags', () => {
 
   test('standard tip presets offer 0, 10, 15 and 20 percent', {
     tag: '@regression',
-    annotation: [{ type: 'scenario', description: '#TS-107' }],
   }, async ({ page, newUser }) => {
     await openOrderWithFlags(page, newUser);
 
@@ -45,7 +42,6 @@ test.describe('Checkout feature flags', () => {
 
   test('simplified tip presets offer 0, 15 and 20 percent', {
     tag: '@regression',
-    annotation: [{ type: 'scenario', description: '#TS-107' }],
   }, async ({ page, newUser }) => {
     await openOrderWithFlags(page, newUser, { 'checkout-tip-presets': 'simplified' });
 
