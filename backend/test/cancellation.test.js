@@ -49,3 +49,23 @@ describe('normalizeReason', () => {
     assert.throws(() => normalizeReason('x'.repeat(201)), { statusCode: 400 });
   });
 });
+
+describe('assertCancellable, other refusals', () => {
+  test('refuses an order that has been refunded', () => {
+    assert.throws(() => assertCancellable(order({ refunded_cents: 100 }), minutesLater(1)), {
+      message: 'Refunded orders cannot be cancelled',
+    });
+  });
+
+  test('refuses an order that has left the kitchen', () => {
+    assert.throws(() => assertCancellable(order({ status: 'delivered' }), minutesLater(1)), {
+      message: 'Order has already left the kitchen',
+    });
+  });
+
+  test('refuses an instant teleport, but not a scheduled one', () => {
+    assert.throws(() => assertCancellable(order({ delivery_method: 'TELEPORT' }), minutesLater(1)), { statusCode: 409 });
+    const scheduled = order({ delivery_method: 'TELEPORT', scheduled_for: minutesLater(180) });
+    assert.doesNotThrow(() => assertCancellable(scheduled, minutesLater(1)));
+  });
+});
